@@ -9,7 +9,7 @@
  */
 
 // BEGIN STAMP
-const BUILD_ID = "e00d54219df6";
+const BUILD_ID = "3ffa7d0d617a";
 const PRECACHE = [
   "/app.js",
   "/apple-touch-icon.png",

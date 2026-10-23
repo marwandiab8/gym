@@ -2360,12 +2360,13 @@ function renderWorkoutBuilder() {
       const phW = setPlaceholder(ex, idx, "weight");
       const phR = setPlaceholder(ex, idx, "reps");
       return `
-        <div class="flex flex-wrap items-end gap-3 bg-zinc-800 p-4 rounded-xl border border-zinc-700 mb-3" data-idx="${idx}">
-          <div class="flex-1"><label class="block text-xs text-zinc-400 mb-1">Set ${idx + 1} - Weight</label><input class="w w-full bg-zinc-950 border border-zinc-700 rounded-lg px-3 py-2 text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-emerald-500" type="number" step="0.5" value="${escapeHtml(s.weight)}" placeholder="${escapeHtml(phW)}"></div>
-          <div class="flex-1"><label class="block text-xs text-zinc-400 mb-1">Reps</label><input class="r w-full bg-zinc-950 border border-zinc-700 rounded-lg px-3 py-2 text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-emerald-500" type="text" value="${escapeHtml(s.reps)}" placeholder="${escapeHtml(phR)}"></div>
-          <div class="flex-1 hidden md:block"><label class="block text-xs text-zinc-400 mb-1">RPE</label><input class="p w-full bg-zinc-950 border border-zinc-700 rounded-lg px-3 py-2 text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-emerald-500" type="number" step="0.5" value="${escapeHtml(s.rpe)}" placeholder="-"></div>
-          <button class="rem px-3 py-2 text-red-400 hover:text-red-300 transition-colors"><i class="fa-solid fa-trash"></i></button>
-          <div class="set-comparison w-full text-[11px] leading-relaxed" data-comparison-idx="${idx}">${setComparisonHtml(ex, idx)}</div>
+        <div class="grid grid-cols-[1fr_1fr_3.5rem] items-end gap-2 sm:flex sm:flex-wrap sm:gap-3 bg-zinc-800 p-3 sm:p-4 rounded-xl border border-zinc-700 mb-3" data-idx="${idx}">
+          <div class="col-span-2 row-start-1 self-center text-xs font-semibold text-zinc-300 sm:hidden">Set ${idx + 1}</div>
+          <div class="min-w-0 sm:flex-1"><label class="block text-xs text-zinc-400 mb-1"><span class="hidden sm:inline">Set ${idx + 1} - </span>Weight</label><input class="w w-full bg-zinc-950 border border-zinc-700 rounded-lg px-2 sm:px-3 py-2 text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-emerald-500" type="number" step="0.5" value="${escapeHtml(s.weight)}" placeholder="${escapeHtml(phW)}"></div>
+          <div class="min-w-0 sm:flex-1"><label class="block text-xs text-zinc-400 mb-1">Reps</label><input class="r w-full bg-zinc-950 border border-zinc-700 rounded-lg px-2 sm:px-3 py-2 text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-emerald-500" type="text" value="${escapeHtml(s.reps)}" placeholder="${escapeHtml(phR)}"></div>
+          <div class="min-w-0 sm:flex-1"><label class="block text-xs text-zinc-400 mb-1">RPE</label><input class="p w-full bg-zinc-950 border border-zinc-700 rounded-lg px-2 sm:px-3 py-2 text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-emerald-500" type="number" step="0.5" value="${escapeHtml(s.rpe)}" placeholder="-"></div>
+          <button class="rem col-start-3 row-start-1 justify-self-end px-2 py-1 sm:px-3 sm:py-2 text-red-400 hover:text-red-300 transition-colors" aria-label="Delete set ${idx + 1}"><i class="fa-solid fa-trash"></i></button>
+          <div class="set-comparison col-span-3 w-full text-[11px] leading-relaxed" data-comparison-idx="${idx}">${setComparisonHtml(ex, idx)}</div>
         </div>`;
     }).join("");
     if (ex.exerciseNote == null) ex.exerciseNote = "";
