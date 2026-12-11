@@ -21,6 +21,7 @@ import {
   localCalendarDateKey,
   moveListItem,
   moveRoutine,
+  parseRoutineImport,
   needsWorkoutDateConfirmation,
   normalizeCachedExerciseSessions,
   previousSetPlaceholder,
@@ -72,6 +73,7 @@ const els = {
   workoutModal: document.getElementById("workoutModal"), modalTitle: document.getElementById("modalTitle"), modalContent: document.getElementById("modalContent"), closeModalBtn: document.getElementById("closeModalBtn"),
   toggleTimerBtn: document.getElementById("toggleTimerBtn"), restTimerWidget: document.getElementById("restTimerWidget"), timerDisplay: document.getElementById("timerDisplay"), timerAddBtn: document.getElementById("timerAddBtn"), timerPlayPauseBtn: document.getElementById("timerPlayPauseBtn"), timerStopBtn: document.getElementById("timerStopBtn"), timerCloseBtn: document.getElementById("timerCloseBtn"),
   templateModal: document.getElementById("templateModal"), closeTemplateModalBtn: document.getElementById("closeTemplateModalBtn"), editTemplateName: document.getElementById("editTemplateName"), editTemplateExercises: document.getElementById("editTemplateExercises"), saveTemplateChangesBtn: document.getElementById("saveTemplateChangesBtn"), deleteTemplateModalBtn: document.getElementById("deleteTemplateModalBtn"),
+  importRoutinesModal: document.getElementById("importRoutinesModal"), openImportRoutinesBtn: document.getElementById("openImportRoutinesBtn"), closeImportRoutinesBtn: document.getElementById("closeImportRoutinesBtn"), importRoutinesInput: document.getElementById("importRoutinesInput"), importRoutinesError: document.getElementById("importRoutinesError"), importRoutinesPreviewWrap: document.getElementById("importRoutinesPreviewWrap"), importRoutinesPreview: document.getElementById("importRoutinesPreview"), previewImportRoutinesBtn: document.getElementById("previewImportRoutinesBtn"), saveImportRoutinesBtn: document.getElementById("saveImportRoutinesBtn"),
   aiModal: document.getElementById("aiModal"), openAiModalBtn: document.getElementById("openAiModalBtn"), openAiModalBtnRoutines: document.getElementById("openAiModalBtnRoutines"), closeAiModalBtn: document.getElementById("closeAiModalBtn"), aiPromptInput: document.getElementById("aiPromptInput"), generateAiBtn: document.getElementById("generateAiBtn"), aiPreviewWrap: document.getElementById("aiPreviewWrap"), aiPreviewList: document.getElementById("aiPreviewList"), aiPreviewActions: document.getElementById("aiPreviewActions"), applyAiPreviewBtn: document.getElementById("applyAiPreviewBtn"), discardAiPreviewBtn: document.getElementById("discardAiPreviewBtn"),
   workoutNotesWrap: document.getElementById("workoutNotesWrap"), workoutNotesInput: document.getElementById("workoutNotesInput"),
   draftRecoveryDialog: document.getElementById("draftRecoveryDialog"), draftRecoveryText: document.getElementById("draftRecoveryText"), draftRecoveryResume: document.getElementById("draftRecoveryResume"), draftRecoveryDiscard: document.getElementById("draftRecoveryDiscard"),
@@ -2262,6 +2264,87 @@ els.updateTemplateBtn?.addEventListener("click", async () => {
     if (!currentUser || !activeWorkoutRef || !workoutState.templateId) return;
     try { els.updateTemplateBtn.disabled = true; els.updateTemplateBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Updating...`; const templateExercises = routineExercisesFromWorkout(workoutState.exercises); await updateDoc(doc(db, "users", currentUser.uid, "templates", workoutState.templateId), { exercises: templateExercises }); setStatus("Routine updated!", "info"); loadTemplates(); } catch(e) { setStatus("Failed to update routine.", "error"); } finally { els.updateTemplateBtn.disabled = false; els.updateTemplateBtn.innerHTML = `Update Routine`; }
 });
+
+// ==================== IMPORT ROUTINES ====================
+// Paste routines as JSON (for example a coach's weekly plan) and add each one as a new routine with its set targets.
+// It only ever adds routines: it never edits or deletes one you already have.
+let pendingImportRoutines = [];
+
+function showImportError(message) {
+    if (!els.importRoutinesError) return;
+    els.importRoutinesError.textContent = message || "";
+    els.importRoutinesError.classList.toggle("hidden", !message);
+}
+
+function resetImportRoutines() {
+    pendingImportRoutines = [];
+    showImportError("");
+    if (els.importRoutinesPreview) els.importRoutinesPreview.innerHTML = "";
+    els.importRoutinesPreviewWrap?.classList.add("hidden");
+    if (els.saveImportRoutinesBtn) { els.saveImportRoutinesBtn.disabled = true; els.saveImportRoutinesBtn.textContent = "Add routines"; }
+}
+
+function previewImportRoutines() {
+    resetImportRoutines();
+    const { routines, error } = parseRoutineImport(els.importRoutinesInput?.value || "");
+    if (error) return showImportError(error);
+    pendingImportRoutines = routines;
+    const taken = new Set(loadedTemplates.map((t) => String(t.name || "").trim().toLowerCase()));
+    els.importRoutinesPreview.innerHTML = routines.map((r) => `<div class="rounded-xl border border-zinc-800 bg-zinc-950/70 p-3"><div class="font-bold text-zinc-100">${escapeHtml(r.name)}</div>${taken.has(r.name.toLowerCase()) ? `<div class="text-xs text-amber-300">You already have a routine with this name. This adds a second one.</div>` : ""}<ul class="mt-1 divide-y divide-zinc-800">${r.exercises.map((e) => `<li class="flex justify-between gap-3 py-1.5 text-sm"><span class="min-w-0 text-zinc-200">${escapeHtml(e.name)}</span><span class="shrink-0 text-right text-zinc-400">${escapeHtml(targetsLine(e.targets))}</span></li>`).join("")}</ul></div>`).join("");
+    els.importRoutinesPreviewWrap.classList.remove("hidden");
+    els.saveImportRoutinesBtn.disabled = false;
+    els.saveImportRoutinesBtn.textContent = `Add ${routines.length} routine${routines.length === 1 ? "" : "s"}`;
+}
+
+async function saveImportedRoutines() {
+    if (!currentUser) return showImportError("Sign in to import routines.");
+    if (!pendingImportRoutines.length) return;
+    els.saveImportRoutinesBtn.disabled = true;
+    els.saveImportRoutinesBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin mr-2"></i>Adding...`;
+    showImportError("");
+    const remaining = [...pendingImportRoutines];
+    let added = 0;
+    try {
+        while (remaining.length) {
+            const r = remaining[0];
+            const exercises = [];
+            for (const ex of r.exercises) {
+                // Your own exercise first, so its history and PRs carry over; otherwise ExerciseDB, otherwise a new custom one.
+                const match = ex.exerciseId ? { id: ex.exerciseId, name: ex.name } : await findOrCreateExerciseId(ex.name);
+                if (!match?.id) continue;
+                exercises.push({ exerciseId: match.id, name: match.name || ex.name, targets: ex.targets, ...(ex.targetNote ? { targetNote: ex.targetNote } : {}) });
+            }
+            if (exercises.length) {
+                await addDoc(collection(db, "users", currentUser.uid, "templates"), { name: r.name, exercises, createdAt: serverTimestamp(), ...(r.note ? { coach: { reportId: "", note: r.note } } : {}) });
+                added += 1;
+            }
+            remaining.shift();
+        }
+        els.importRoutinesModal.close();
+        if (els.importRoutinesInput) els.importRoutinesInput.value = "";
+        resetImportRoutines();
+        setStatus(`${added} routine${added === 1 ? "" : "s"} added.`, "info");
+    } catch (e) {
+        console.error("Routine import failed", e);
+        // Keep only the routines that weren't saved, so trying again doesn't add the same one twice.
+        pendingImportRoutines = remaining;
+        showImportError(`${added ? `Added ${added}. ` : ""}Couldn't add the rest. Check your connection and press the button again.`);
+        els.saveImportRoutinesBtn.disabled = false;
+        els.saveImportRoutinesBtn.textContent = `Add ${remaining.length} routine${remaining.length === 1 ? "" : "s"}`;
+    } finally {
+        loadTemplates();
+    }
+}
+
+els.openImportRoutinesBtn?.addEventListener("click", () => {
+    if (!currentUser) return setStatus("Sign in to import routines.", "error");
+    resetImportRoutines();
+    els.importRoutinesModal.showModal();
+});
+els.closeImportRoutinesBtn?.addEventListener("click", () => els.importRoutinesModal.close());
+els.importRoutinesInput?.addEventListener("input", () => { if (pendingImportRoutines.length) resetImportRoutines(); });
+els.previewImportRoutinesBtn?.addEventListener("click", previewImportRoutines);
+els.saveImportRoutinesBtn?.addEventListener("click", saveImportedRoutines);
 
 async function startWorkoutFromTemplate(templateId, template) {
     if (!currentUser) return;

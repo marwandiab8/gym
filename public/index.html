@@ -276,6 +276,7 @@
           <p class="mt-2 text-sm text-zinc-500">Start, edit, or delete your saved routines.</p>
         </div>
         <div class="flex flex-wrap gap-3">
+          <button id="openImportRoutinesBtn" class="rounded-xl border border-emerald-500/30 bg-emerald-600/20 px-4 py-2 text-sm font-bold text-emerald-300 transition hover:bg-emerald-600/40"><i class="fa-solid fa-file-import mr-2"></i>Import</button>
           <button id="openAiModalBtnRoutines" class="rounded-xl border border-indigo-500/30 bg-indigo-600/20 px-4 py-2 text-sm font-bold text-indigo-300 transition hover:bg-indigo-600/40"><i class="fa-solid fa-wand-magic-sparkles mr-2"></i>AI Routine</button>
           <a href="index.html" class="rounded-xl border border-zinc-700 bg-zinc-900 px-4 py-2 text-sm font-semibold text-zinc-200 transition hover:border-zinc-500 hover:bg-zinc-800">
             <i class="fa-solid fa-arrow-left mr-2"></i>Back to workout
@@ -353,6 +354,31 @@
       <div class="pt-4 flex gap-3 border-t border-zinc-800">
         <button id="saveTemplateChangesBtn" class="flex-1 bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-3 rounded-xl transition-colors">Save Changes</button>
         <button id="deleteTemplateModalBtn" class="border border-red-500/50 hover:bg-red-500/10 text-red-500 font-bold px-4 rounded-xl transition-colors" title="Delete Routine"><i class="fa-solid fa-trash"></i></button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="importRoutinesModal" class="bg-[#111] border border-zinc-700 rounded-3xl p-6 md:p-8 text-zinc-100 max-w-lg w-full backdrop:bg-black/80 shadow-2xl m-auto">
+    <div class="flex justify-between items-center mb-6 border-b border-zinc-800 pb-4">
+      <h2 class="text-2xl font-bold flex items-center gap-2"><i class="fa-solid fa-file-import text-emerald-400"></i> Import Routines</h2>
+      <button id="closeImportRoutinesBtn" class="text-zinc-500 hover:text-white transition-colors" aria-label="Close"><i class="fa-solid fa-xmark text-2xl"></i></button>
+    </div>
+    <div class="space-y-5">
+      <div id="importRoutinesError" class="hidden rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-200" role="alert"></div>
+      <div>
+        <label for="importRoutinesInput" class="block text-xs font-bold text-zinc-500 mb-2 uppercase">Paste routine JSON</label>
+        <textarea id="importRoutinesInput" rows="6" class="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-4 py-3 text-white font-mono text-xs focus:outline-none focus:border-emerald-500 placeholder-zinc-600 resize-none" placeholder='[{"name":"Chest","exercises":[{"name":"Dips","targets":[{"weight":"","reps":"10-12"}]}]}]'></textarea>
+      </div>
+      <div class="text-xs text-zinc-500">
+        Each routine is added as a new routine. Your existing routines are never changed. Exercises are matched to the ones you've logged; any new ones are saved as your own.
+      </div>
+      <div id="importRoutinesPreviewWrap" class="hidden rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4">
+        <div class="mb-3 text-sm font-bold uppercase tracking-wide text-emerald-300">Preview</div>
+        <div id="importRoutinesPreview" class="space-y-3 max-h-[260px] overflow-y-auto custom-scrollbar pr-2"></div>
+      </div>
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <button id="previewImportRoutinesBtn" class="w-full border border-zinc-700 hover:bg-zinc-800 text-zinc-200 font-bold py-3 rounded-xl transition-colors">Preview</button>
+        <button id="saveImportRoutinesBtn" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-3 rounded-xl transition-colors disabled:opacity-60" disabled>Add routines</button>
       </div>
     </div>
   </dialog>

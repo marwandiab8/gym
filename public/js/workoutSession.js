@@ -376,3 +376,43 @@ export function targetsLine(targets) {
   if (list.length && parts.every((p) => !p)) return `${list.length} set${list.length === 1 ? "" : "s"}`;
   return parts.map((p) => p || "—").join(" · ");
 }
+
+/**
+ * Reads routines pasted into "Import routines": a JSON list of routines, one routine, or { routines: [...] }.
+ * Each routine is { name, note?, exercises: [{ exerciseId?, name, targets|sets: [{ weight, reps }], targetNote|note? }] }.
+ * Returns { routines, error }: routines cleaned to what a saved routine holds, or an error to show when nothing usable came in.
+ */
+export const ROUTINE_IMPORT_LIMITS = { routines: 20, exercises: 25, sets: 10 };
+
+export function parseRoutineImport(text) {
+  const clip = (v, max) => String(v ?? "").trim().slice(0, max);
+  let data;
+  try {
+    data = JSON.parse(String(text || "").trim());
+  } catch {
+    return { routines: [], error: "That isn't routine JSON. Paste the whole block, from the first [ to the last ]." };
+  }
+  const list = Array.isArray(data) ? data : Array.isArray(data?.routines) ? data.routines : data && typeof data === "object" ? [data] : [];
+  const routines = [];
+  for (const raw of list.slice(0, ROUTINE_IMPORT_LIMITS.routines)) {
+    const name = clip(raw?.name, 80);
+    const exercises = (Array.isArray(raw?.exercises) ? raw.exercises : [])
+      .slice(0, ROUTINE_IMPORT_LIMITS.exercises)
+      .map((ex) => {
+        const exName = clip(ex?.name, 120);
+        if (!exName) return null;
+        const rawSets = Array.isArray(ex?.targets) ? ex.targets : Array.isArray(ex?.sets) ? ex.sets : [];
+        const targets = rawSets
+          .slice(0, ROUTINE_IMPORT_LIMITS.sets)
+          .map((s) => ({ weight: clip(s?.weight, 12).replace(/\s*(lb|lbs|kg)$/i, ""), reps: clip(s?.reps, 12) }))
+          .filter((s) => s.weight || s.reps);
+        const id = clip(ex?.exerciseId ?? ex?.id, 120);
+        const targetNote = clip(ex?.targetNote ?? ex?.note, 160);
+        return { exerciseId: /^[A-Za-z0-9_-]+$/.test(id) ? id : "", name: exName, targets, ...(targetNote ? { targetNote } : {}) };
+      })
+      .filter(Boolean);
+    if (name && exercises.length) routines.push({ name, note: clip(raw?.note, 300), exercises });
+  }
+  if (!routines.length) return { routines: [], error: "No routines found. Each routine needs a name and at least one exercise." };
+  return { routines, error: "" };
+}

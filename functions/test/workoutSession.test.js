@@ -422,3 +422,48 @@ test("a coach routine starts with one set per target, and the targets are the hi
     { exerciseId: "wger_475", name: "Pull-ups" },
   ], "saving or updating the routine keeps the targets");
 });
+
+test("routine import reads a list of routines with set targets and notes", async () => {
+  const { parseRoutineImport } = await loadClientModule("../../public/js/workoutSession.js");
+  const text = JSON.stringify([
+    { name: "Chest (Tue)", note: "Rest 3-4 min.", exercises: [
+      { exerciseId: "", name: "Incline barbell bench press", targets: [{ weight: "45", reps: "10" }, { weight: "145 lb", reps: "8-10" }], targetNote: "First is a warm-up." },
+      { name: "Dips", sets: [{ weight: "", reps: "10-12" }], note: "Bodyweight." },
+    ] },
+  ]);
+  const { routines, error } = parseRoutineImport(text);
+  assert.equal(error, "");
+  assert.equal(routines.length, 1);
+  assert.equal(routines[0].note, "Rest 3-4 min.");
+  assert.deepEqual(routines[0].exercises[0], { exerciseId: "", name: "Incline barbell bench press", targets: [{ weight: "45", reps: "10" }, { weight: "145", reps: "8-10" }], targetNote: "First is a warm-up." });
+  assert.deepEqual(routines[0].exercises[1], { exerciseId: "", name: "Dips", targets: [{ weight: "", reps: "10-12" }], targetNote: "Bodyweight." });
+});
+
+test("routine import takes one routine or a routines wrapper, and drops what it can't use", async () => {
+  const { parseRoutineImport } = await loadClientModule("../../public/js/workoutSession.js");
+  assert.equal(parseRoutineImport(JSON.stringify({ name: "Back", exercises: [{ name: "T-bar row", targets: [{ weight: "135", reps: "6" }] }] })).routines.length, 1);
+  const wrapped = parseRoutineImport(JSON.stringify({ routines: [
+    { name: "Legs", exercises: [{ name: "Squat", exerciseId: "wger_1627", targets: [] }, { name: "" }] },
+    { name: "", exercises: [{ name: "Curl" }] },
+    { name: "Empty", exercises: [] },
+  ] }));
+  assert.equal(wrapped.routines.length, 1);
+  assert.deepEqual(wrapped.routines[0].exercises, [{ exerciseId: "wger_1627", name: "Squat", targets: [] }]);
+  assert.equal(parseRoutineImport(JSON.stringify([{ name: "Bad id", exercises: [{ name: "X", exerciseId: "../x" }] }])).routines[0].exercises[0].exerciseId, "");
+});
+
+test("routine import explains bad input instead of saving anything", async () => {
+  const { parseRoutineImport } = await loadClientModule("../../public/js/workoutSession.js");
+  assert.match(parseRoutineImport("not json").error, /isn't routine JSON/);
+  assert.match(parseRoutineImport("[]").error, /No routines found/);
+  assert.equal(parseRoutineImport("[]").routines.length, 0);
+});
+
+test("routine import keeps each routine within what a saved routine may hold", async () => {
+  const { parseRoutineImport, ROUTINE_IMPORT_LIMITS } = await loadClientModule("../../public/js/workoutSession.js");
+  const many = Array.from({ length: 40 }, (_, i) => ({ name: `Ex ${i}`, targets: Array.from({ length: 15 }, () => ({ weight: "10", reps: "5" })) }));
+  const { routines } = parseRoutineImport(JSON.stringify([{ name: "x".repeat(120), exercises: many }]));
+  assert.equal(routines[0].name.length, 80);
+  assert.equal(routines[0].exercises.length, ROUTINE_IMPORT_LIMITS.exercises);
+  assert.equal(routines[0].exercises[0].targets.length, ROUTINE_IMPORT_LIMITS.sets);
+});
